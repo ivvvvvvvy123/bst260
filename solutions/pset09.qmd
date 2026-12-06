@@ -1,0 +1,154 @@
+---
+title: "BST 260 Problem set 9: Matrices and dimension reduction"
+author: "Ivy Xin"
+format: html
+---
+
+```{r}
+#| label: setup
+#| message: false
+library(dslabs)
+library(dplyr)
+library(ggplot2)
+```
+
+**Q1**
+
+```{r}
+set.seed(1)
+A <- matrix(rnorm(4 * 3), nrow = 4, ncol = 3)
+B <- matrix(rnorm(3 * 6), nrow = 3, ncol = 6)
+
+C<-A%*% B
+
+m <- nrow(A)
+p <- ncol(B)
+AB <- matrix(0, m, p)
+for(i in 1:m){
+  for(j in 1:p){
+    AB[i,j] <- sum(A[i,] * B[,j])
+  }
+}
+
+dim(C)
+all.equal(C,AB)
+```
+
+**Q2**
+
+```{r}
+A2 <- matrix(c(1,  1,  1,  1,
+               2,  3, -1, -1,
+               3, -1,  4, -2,        
+               2,  2, -2, -2),   
+             nrow = 4, byrow = TRUE)
+b <- c(10, 5, 15, 20)
+
+sol <- solve(A2, b)
+sol
+```
+
+The answer is: x=25, y=-15, z=-12.5, w=12.5
+
+**Q3**
+
+```{r}
+mnist <- read_mnist()
+x <- mnist$train$images[1:300,] 
+y <- mnist$train$labels[1:300]
+
+d <- dist(x)
+class(d)
+```
+
+```{r}
+dm <- as.matrix(d)    # 300 × 300
+d2 <- dm[2, -2]   
+boxplot(d2 ~ y[-2],
+        xlab = "digit label", ylab = "distance to observation 2")
+```
+
+```{r}
+y[2]
+```
+
+From the plot, digit label 0 has the lowest distance towards 0, so the second row of x represents digit 0, confirmed by y\[2\].
+
+**Q4**
+
+```{r}
+X  <- mnist$train$images        # 60000 × 784
+x4 <- X[4, ]                  
+
+d4 <- apply(X, 1, function(r) sqrt(crossprod(r - x4)))
+length(d4)                
+```
+
+```{r}
+labs <- mnist$train$labels
+boxplot(d4[-4] ~ labs[-4], outline = FALSE,
+        xlab = "digit label", ylab = "distance to observation 4")
+```
+
+It should be digit 1 since it has the closest distance.
+
+```{r}
+labs[4]
+```
+
+*Part 2*:
+
+**Q5**
+
+First error is because the folder doesn't have img/pca.gif with error cannot find the file. To solve it we need to download the graph.
+
+```         
+Error in `knitr::include_graphics()`:
+! Cannot find the file(s): "img/pca.gif"
+Backtrace:
+    ▆
+ 1. └─knitr::include_graphics("img/pca.gif")
+
+Quitting from dimension-reduction.qmd:409-466 [unnamed-chunk-15]
+```
+
+The second error is the code tries to use ggplot() but not load library(ggplot2). To fix it, we could add `library(ggplot2)` in a setup chunk at the top.
+
+```         
+Error in `ggplot()`:
+! could not find function "ggplot"
+
+Quitting from dimension-reduction.qmd:676-681 [iris-pca]
+                                                                                                                             
+Execution halted
+```
+
+**Q6**
+
+```{r}
+pca <- prcomp(mnist$train$images)
+boxplot(pca$x[, 1] ~ mnist$train$labels, outline = FALSE,
+        xlab = "digit label", ylab = "PC1")
+```
+
+Based on the image views of rotation, digit 1 is most likely to be well-isolated by PC1.
+
+**Q7**
+
+```{r}
+lim <- max(abs(pca$rotation[, 5:8]))
+
+par(mfrow = c(1, 4), mar = c(1, 1, 2, 1))
+for (k in 5:8) {
+  image(1:28, 1:28, matrix(pca$rotation[, k], 28, 28)[, 28:1],
+        col = hcl.colors(50, "Blue-Red 3"),
+        zlim = c(-lim, lim), asp = 1,
+        axes = FALSE, xlab = "", ylab = "",
+        main = paste0("PC", k))
+}
+par(mfrow = c(1, 1))
+```
+
+**Q8**
+
+This code projects the test set image onto PC2, and uses a no-intercept linear model to estimate the mean PC2 score for each digit class. It is good in these aspects: 1. Using an independent test set, so it measures how well PC2 separates digits in new data and avoid the overly optimistic picture we would get by evaluating on the training data used to compute the PCs. 2. The model gives an estimate and a standard error for each class mean, which could be used for confidence interval and test if the class means differ. A potential limitation is it only shows class means but not the within-class spread, so two classes with different means can still overlap.
